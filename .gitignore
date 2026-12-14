@@ -1,0 +1,8 @@
+__pycache__/
+*.py[cod]
+*.log
+.env
+leaderboard.json
+bot_memory.json
+matches_history.json
+historique.json
