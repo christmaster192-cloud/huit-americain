@@ -165,7 +165,8 @@ def print_status(engine: GameEngine, scores: dict):
     print(f"Manche {engine.round_number} (1er à {TARGET_WINS}) — {score_line}")
     top_disp = colorize_card_text(str(engine.top_card))
     suit_disp = colorize_card_text(str(engine.active_suit))
-    print(f"Dessus : [{top_disp}] | Couleur : {suit_disp} ({engine.active_color_family()}) | Pioche : {len(engine.deck)}")
+    joker_info = f" | Couleur Joker : {engine.active_color_family()}" if "JOKER" in str(engine.top_card).upper() else ""
+    print(f"Dessus : [{top_disp}]{joker_info} | Pioche : {len(engine.deck)}")
     if engine.pending_draw > 0:
         print(f"⚠️  ATTAQUE EN COURS ({engine.attack_type}) : +{engine.pending_draw} cartes à piocher (ou contrer !)")
     print("Joueurs :", " | ".join(
@@ -184,6 +185,16 @@ def play_single_round(bot_names, player_name, round_number, scores, weights):
     while engine.winner is None:
         print_status(engine, scores)
         current = engine.current_player
+        if not current.is_bot and not any(engine.can_play_card(c) for c in current.hand):
+            if engine.pending_draw > 0:
+                engine.accept_pending_draw(current)
+            else:
+                drawn = engine.draw_cards(current, 1)
+                if drawn and engine.can_play_card(drawn[0]):
+                    print(f"Croupière : pioche auto {drawn[0]} — coup possible.")
+                else:
+                    engine.current_idx = engine.next_player_index(1)
+            continue
 
         if current.is_bot:
             time.sleep(0.55)
