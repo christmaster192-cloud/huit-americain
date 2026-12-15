@@ -275,8 +275,12 @@ def main():
         print("=== 8 AMÉRICAIN ===")
         print("1 - Partie rapide")
         print("2 - Partie classée (5 manches)")
+        print("c - Voir le classement des joueurs")
         while True:
-            mode = input("Choisis le mode (1 ou 2) : ").strip()
+            mode = input("Choisis le mode (1, 2 ou c) : ").strip().lower()
+            if mode == "c":
+                print_leaderboard()
+                continue
             if mode in ("1", "2", ""):
                 target_wins = 1 if mode == "1" else 5
                 mode_label = "PARTIE RAPIDE" if mode == "1" else "PARTIE CLASSÉE (1er à 5 manches)"
