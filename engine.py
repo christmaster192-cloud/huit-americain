@@ -70,25 +70,25 @@ class GameEngine:
         self.discard_pile.append(first_card)
         if first_card.rank == "8":
             self.active_suit = None
-            self.log(f"Manche {self.round_number} ! Carte initiale : {first_card} (choix libre).")
+            self.logs.append(f"Manche {self.round_number} ! Carte initiale : {first_card} (choix libre).")
         elif first_card.is_joker():
             self.attack_type = "JOKER"
             self.pending_draw = 4
             self.active_suit = "♠" if first_card.joker_color == "NOIR" else "♥"
-            self.log(f"Manche {self.round_number} ! Carte initiale : {first_card} (+4 cartes pour {self.current_player.name}).")
+            self.logs.append(f"Manche {self.round_number} ! Carte initiale : {first_card} (+4 cartes pour {self.current_player.name}).")
         elif first_card.rank == "A":
             self.attack_type = "AS"
             self.pending_draw = 3
             self.active_suit = first_card.suit
-            self.log(f"Manche {self.round_number} ! Carte initiale : {first_card} (+3 cartes pour {self.current_player.name}).")
+            self.logs.append(f"Manche {self.round_number} ! Carte initiale : {first_card} (+3 cartes pour {self.current_player.name}).")
         elif first_card.rank == "V":
             self.active_suit = first_card.suit
             skipped = self.current_player
             self.current_idx = self.next_player_index(1)
-            self.log(f"Manche {self.round_number} ! Carte initiale : {first_card} — {skipped.name} passe son tour.")
+            self.logs.append(f"Manche {self.round_number} ! Carte initiale : {first_card} — {skipped.name} passe son tour.")
         else:
             self.active_suit = first_card.suit
-            self.log(f"Manche {self.round_number} ! Carte initiale : {first_card} (Couleur : {self.active_suit})")
+            self.logs.append(f"Manche {self.round_number} ! Carte initiale : {first_card} (Couleur : {self.active_suit})")
 
     @property
     def current_player(self):
@@ -116,7 +116,7 @@ class GameEngine:
             self.discard_pile = [top]
             random.shuffle(recycled)
             self.deck.extend(recycled)
-            self.log(f"Pioche vide ! {len(recycled)} cartes remélangées depuis la défausse.")
+            self.logs.append(f"Pioche vide ! {len(recycled)} cartes remélangées depuis la défausse.")
 
     def draw_cards(self, player, count, silent=False):
         drawn = []
@@ -131,7 +131,7 @@ class GameEngine:
 
         player.update_one_card_state()
         if not silent and drawn:
-            self.log(f"{player.name} pioche {len(drawn)} carte(s).")
+            self.logs.append(f"{player.name} pioche {len(drawn)} carte(s).")
         return drawn
 
     def accept_pending_draw(self, player: Player):
@@ -139,7 +139,7 @@ class GameEngine:
             return False, "Aucune attaque à encaisser."
 
         amount = self.pending_draw
-        self.log(f"{player.name} encaisse l'attaque et pioche {amount} carte(s) !")
+        self.logs.append(f"{player.name} encaisse l'attaque et pioche {amount} carte(s) !")
         self.draw_cards(player, amount)
         self.pending_draw = 0
         self.attack_type = None
@@ -171,7 +171,7 @@ class GameEngine:
         if target is not counter_actor and len(target.hand) == 1 and target.vulnerable_to_counter:
             target.vulnerable_to_counter = False
             target.was_countered = True
-            self.log(f"CONTRE de {counter_actor.name} sur {target.name} ! (+2 cartes de pénalité)")
+            self.logs.append(f"CONTRE de {counter_actor.name} sur {target.name} ! (+2 cartes de pénalité)")
             self.draw_cards(target, 2)
             return True
         return False
@@ -195,13 +195,13 @@ class GameEngine:
 
         player.hand.pop(card_index)
         self.discard_pile.append(card)
-        self.log(f"{player.name} joue {card}.")
+        self.logs.append(f"{player.name} joue {card}.")
 
         if len(player.hand) == 0:
             self.winner = player
             self.pending_draw = 0
             self.attack_type = None
-            self.log(f"🎉 Fin de la manche {self.round_number} ! {player.name} à gagné 🎊")
+            self.logs.append(f"🎉 Fin de la manche {self.round_number} ! {player.name} à gagné 🎊")
             return True, "Manche gagnée !"
 
         player.update_one_card_state()
@@ -214,30 +214,30 @@ class GameEngine:
             if chosen_suit not in SUITS:
                 chosen_suit = random.choice(SUITS)
             self.active_suit = chosen_suit
-            self.log(f"8 Américain contre et demande {self.active_suit}")
+            self.logs.append(f"8 Américain contre et demande {self.active_suit}")
 
         elif card.is_joker():
             self.active_suit = "♠" if card.joker_color == "NOIR" else "♥"
             if prev_attack in ("AS", "AS_JOKER_CUMUL"):
                 self.attack_type = "AS_JOKER_CUMUL"
                 self.pending_draw = 8
-                self.log(f"🃏 {card} contre l'As ! Cumul : 8 cartes pour le prochain joueur sans contre.")
+                self.logs.append(f"🃏 {card} contre l'As ! Cumul : 8 cartes pour le prochain joueur sans contre.")
             else:
                 self.attack_type = "JOKER"
                 self.pending_draw += 4
-                self.log(f"🃏 {card} ! Cumul : +{self.pending_draw} cartes.")
+                self.logs.append(f"🃏 {card} ! Cumul : +{self.pending_draw} cartes.")
 
         elif card.rank == "A":
             self.attack_type = "AS"
             self.pending_draw += 3
             self.active_suit = card.suit
-            self.log(f"As joué ! Cumul actuel : +{self.pending_draw} cartes pour le prochain joueur !")
+            self.logs.append(f"As joué ! Cumul actuel : +{self.pending_draw} cartes pour le prochain joueur !")
 
         elif card.rank == "V":
             skipped = self.players[self.next_player_index(1)]
             steps_to_advance = 2
             self.active_suit = card.suit
-            self.log(f"Valet ! {skipped.name} passe son tour, la main va au joueur suivant.")
+            self.logs.append(f"Valet ! {skipped.name} passe son tour, la main va au joueur suivant.")
 
         else:
             self.active_suit = card.suit
