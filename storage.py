@@ -146,23 +146,29 @@ def get_sorted_humans_leaderboard():
 
 def print_leaderboard():
     humans, champion = get_sorted_humans_leaderboard()
-    print("\n" + "=" * 58)
-    print("🏆 CLASSEMENT OFFICIEL (JOUEURS HUMAINS UNIQUEMENT)")
-    print("=" * 58)
-    if champion:
-        print(f"👑 CHAMPION ACTUEL : {champion}")
-        print("-" * 58)
-
+    reset = "\033[0m"
+    gold = "\033[93m"
+    silver = "\033[96m"
+    bronze = "\033[33m"
+    print("\n" + "═" * 58)
+    print("🏆  CLASSEMENT DES JOUEURS  🏆".center(58))
+    print("═" * 58)
     if not humans:
-        print("Aucun joueur humain enregistré pour le moment.")
-        print("=" * 58)
+        print("Aucun joueur enregistré pour le moment.")
+        print("═" * 58 + "\n")
         return
 
     for rank, p in enumerate(humans, start=1):
-        crown = " 👑 CHAMPION" if champion and p["name"] == champion and rank == 1 else ""
-        print(
-            f"{rank}. {p['name']}{crown} — "
-            f"Matchs gagnés: {p['match_wins']}/{p['matches_played']} | "
-            f"Manches gagnées: {p['rounds_won']}"
+        stats = (
+            f"Matchs: {p['match_wins']}/{p['matches_played']} | "
+            f"Manches: {p['rounds_won']}"
         )
-    print("=" * 58)
+        if rank == 1:
+            print(f"{gold}  👑 [CHAMPION]   {p['name']} — {stats}{reset}")
+        elif rank == 2:
+            print(f"{silver}  🥈 [SECOND]     {p['name']} — {stats}{reset}")
+        elif rank == 3:
+            print(f"{bronze}  🥉 [TROISIÈME]  {p['name']} — {stats}{reset}")
+        else:
+            print(f"  #{rank:<2}            {p['name']} — {stats}")
+    print("═" * 58 + "\n")

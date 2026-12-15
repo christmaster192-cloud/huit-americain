@@ -55,14 +55,14 @@ def check_carte_and_counter(engine: GameEngine, actor, weights: dict):
                 engine.counter_player(human, p)
                 return
             p.call_carte()
-            engine.log(f"✨ {p.name} annonce 'CARTE !' (dernière carte brillante).")
+            engine.logs.append(f"✨ {p.name} annonce 'CARTE !' (dernière carte brillante).")
 
     # Si l'humain est à 1 carte sans avoir dit "Carte", les bots sont vigilants !
     if len(human.hand) == 1 and human.vulnerable_to_counter:
         choice = timed_prompt("🔥 Il te reste 1 carte ! Tape 'c' vite pour dire 'CARTE' : ", timeout=2.2)
         if choice == "c":
             human.call_carte()
-            engine.log("✨ Tu as annoncé 'CARTE !' — ta dernière carte brille et est protégée !")
+            engine.logs.append("✨ Tu as annoncé 'CARTE !' — ta dernière carte brille et est protégée !")
         else:
             # Plus le poids d'apprentissage est haut, plus les bots réagissent vite
             counter_chance = min(0.95, 0.65 + (weights.get("counter_one_card_penalty_avoid", 1.2) - 1.0) * 0.15)
@@ -71,7 +71,7 @@ def check_carte_and_counter(engine: GameEngine, actor, weights: dict):
                 engine.counter_player(bot_counter, human)
             else:
                 human.call_carte()
-                engine.log("✨ Tu as échappé au contre de justesse !")
+                engine.logs.append("✨ Tu as échappé au contre de justesse !")
 
 
 def choose_suit_cli():
@@ -271,72 +271,85 @@ def play_single_round(bot_names, player_name, round_number, scores, weights, tar
 
 
 def main():
-    print("=== 8 AMÉRICAIN ===")
-    print("1 - Partie rapide (1 manche)")
-    print("2 - Partie classée (5 manches)")
     while True:
-        mode = input("Choisis le mode (1 ou 2) : ").strip()
-        if mode in ("1", "2", ""):
-            target_wins = 1 if mode == "1" else 5
-            mode_label = "PARTIE RAPIDE (1 MANCHE)" if target_wins == 1 else "PARTIE CLASSÉE (5 MANCHES)"
-            break
-        print("Entre 1 ou 2.")
-    print(f"--- {mode_label} ---")
-    mem = load_bot_memory()
-    weights = mem["weights"]
+        print("=== 8 AMÉRICAIN ===")
+        print("1 - Partie rapide")
+        print("2 - Partie classée (5 manches)")
+        while True:
+            mode = input("Choisis le mode (1 ou 2) : ").strip()
+            if mode in ("1", "2", ""):
+                target_wins = 1 if mode == "1" else 5
+                mode_label = "PARTIE RAPIDE" if mode == "1" else "PARTIE CLASSÉE (1er à 5 manches)"
+                break
+            print("Saisie ignorée : choisis 1 ou 2.")
 
-    while True:
-        menu = input("Tape 'j' pour jouer un match, 'c' pour voir le classement humain : ").strip().lower()
-        if menu == "c":
-            print_leaderboard()
-        elif menu == "j" or menu == "":
-            break
-        else:
-            print("Choix non reconnu.")
+        print(f"--- {mode_label} ---")
+        mem = load_bot_memory()
+        weights = mem["weights"]
 
-    player_name = input("Entre ton nom de joueur : ").strip()
-    if not player_name:
-        player_name = "Ange"
+        while True:
+            menu = input("Tape 'j' pour jouer un match, 'c' pour voir le classement des joueurs : ").strip().lower()
+            if menu == "c":
+                print_leaderboard()
+            elif menu == "j" or menu == "":
+                break
+            else:
+                print("Saisie ignorée : tu peux réessayer tranquillement.")
 
-    while True:
-        nb = input("Combien de bots (1, 2 ou 3) ? ").strip()
-        if nb in ("1", "2", "3"):
-            num_bots = int(nb)
-            break
-        print("Entre 1, 2 ou 3.")
+        player_name = input("Entre ton nom de joueur : ").strip()
+        if not player_name:
+            player_name = "Ange"
 
-    bot_names = pick_bot_names(num_bots, exclude_names=[player_name])
-    print("Adversaires tirés au sort :", ", ".join(bot_names))
+        while True:
+            nb = input("Combien de bots (1, 2 ou 3) ? ").strip()
+            if nb in ("1", "2", "3"):
+                num_bots = int(nb)
+                break
+            print("Saisie ignorée : entre 1, 2 ou 3.")
 
-    scores = {player_name: 0}
-    for b in bot_names:
-        scores[b] = 0
+        bot_names = pick_bot_names(num_bots, exclude_names=[player_name])
+        print("Adversaires tirés au sort :", ", ".join(bot_names))
 
-    round_num = 1
-    match_winner = None
+        scores = {player_name: 0}
+        for b in bot_names:
+            scores[b] = 0
 
-    while match_winner is None:
-        round_winner, weights = play_single_round(bot_names, player_name, round_num, scores, weights, target_wins)
-        scores[round_winner.name] += 1
-        print(f"\n➡️  {round_winner.name} remporte la manche {round_num} ! ({scores[round_winner.name]}/{target_wins})")
+        round_num = 1
+        match_winner = None
 
-        if scores[round_winner.name] >= target_wins:
-            match_winner = round_winner
+        while match_winner is None:
+            round_winner, weights = play_single_round(bot_names, player_name, round_num, scores, weights, target_wins)
+            scores[round_winner.name] += 1
+            if target_wins == 1:
+                match_winner = round_winner
+            else:
+                print(f"\n➡️  {round_winner.name} remporte la manche {round_num} ! ({scores[round_winner.name]}/{target_wins})")
+                if scores[round_winner.name] >= target_wins:
+                    match_winner = round_winner
+                round_num += 1
 
-        round_num += 1
+        human_won_match = match_winner.name == player_name
+        record_human_match_result(player_name, won_match=human_won_match, rounds_won=scores[player_name])
+        save_match_record({
+            "date": datetime.now().strftime("%Y-%m-%d %H:%M"),
+            "human_player": player_name,
+            "bots": bot_names,
+            "scores": scores,
+            "match_winner": match_winner.name,
+        })
+        print(f"\n🎉 Fin de la partie ! {match_winner.name} à gagné 🎊")
+        print_leaderboard()
 
-    human_won_match = match_winner.name == player_name
-    record_human_match_result(player_name, won_match=human_won_match, rounds_won=scores[player_name])
-    save_match_record({
-        "date": datetime.now().strftime("%Y-%m-%d %H:%M"),
-        "human_player": player_name,
-        "bots": bot_names,
-        "scores": scores,
-        "match_winner": match_winner.name,
-    })
-
-    print(f"\n🎉 Fin de la partie ! {match_winner.name} à gagné 🎊")
-    print_leaderboard()
+        while True:
+            again = input("\nVeux-tu rejouer une partie ? (o/n) : ").strip().lower()
+            if again in ("o", "oui", "y", "yes"):
+                print("\n🔄 Nouvelle partie en préparation...\n")
+                break
+            elif again in ("n", "non", "no"):
+                print("Merci d'avoir joué ! À bientôt 👋")
+                return
+            else:
+                print("Saisie ignorée : réponds par 'o' (oui) ou 'n' (non).")
 
 
 if __name__ == "__main__":
