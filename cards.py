@@ -26,8 +26,7 @@ class Card:
 
     def __str__(self):
         if self.is_joker():
-            icon = "🖤" if self.joker_color == "NOIR" else "❤️"
-            return f"🃏JOKER({icon} {self.joker_color})"
+            return f"JOKER ({self.joker_color})"
         return f"{self.rank}{self.suit}"
 
     def __repr__(self):

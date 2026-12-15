@@ -67,17 +67,28 @@ class GameEngine:
                 self.draw_cards(p, 1, silent=True)
 
         first_card = self.deck.pop()
-        while first_card.is_joker():
-            self.deck.insert(0, first_card)
-            random.shuffle(self.deck)
-            first_card = self.deck.pop()
-
         self.discard_pile.append(first_card)
-        self.active_suit = first_card.suit
-        self.log(f"Manche {self.round_number} ! Carte initiale : {first_card} (Couleur : {self.active_suit})")
-
-    def log(self, message):
-        self.logs.append(message)
+        if first_card.rank == "8":
+            self.active_suit = None
+            self.log(f"Manche {self.round_number} ! Carte initiale : {first_card} (choix libre).")
+        elif first_card.is_joker():
+            self.attack_type = "JOKER"
+            self.pending_draw = 4
+            self.active_suit = "♠" if first_card.joker_color == "NOIR" else "♥"
+            self.log(f"Manche {self.round_number} ! Carte initiale : {first_card} (+4 cartes pour {self.current_player.name}).")
+        elif first_card.rank == "A":
+            self.attack_type = "AS"
+            self.pending_draw = 3
+            self.active_suit = first_card.suit
+            self.log(f"Manche {self.round_number} ! Carte initiale : {first_card} (+3 cartes pour {self.current_player.name}).")
+        elif first_card.rank == "V":
+            self.active_suit = first_card.suit
+            skipped = self.current_player
+            self.current_idx = self.next_player_index(1)
+            self.log(f"Manche {self.round_number} ! Carte initiale : {first_card} — {skipped.name} passe son tour.")
+        else:
+            self.active_suit = first_card.suit
+            self.log(f"Manche {self.round_number} ! Carte initiale : {first_card} (Couleur : {self.active_suit})")
 
     @property
     def current_player(self):
@@ -136,18 +147,20 @@ class GameEngine:
         return True, f"{amount} cartes piochées."
 
     def can_play_card(self, card: Card) -> bool:
+        if card.rank == "8":
+            return True
         if self.pending_draw > 0:
             if self.attack_type == "JOKER":
                 return card.is_joker() and card.joker_color == self.active_color_family()
             if self.attack_type == "AS":
-                return card.rank == "A"
+                return card.rank == "A" or card.is_joker()
+            if self.attack_type == "AS_JOKER_CUMUL":
+                return card.is_joker()
             return False
-
+        if self.active_suit is None:
+            return True
         if card.is_joker():
             return card.joker_color == self.active_color_family()
-
-        if card.rank == "8":
-            return True
         if card.suit == self.active_suit:
             return True
         if card.rank == self.top_card.rank:
@@ -194,22 +207,31 @@ class GameEngine:
         player.update_one_card_state()
         steps_to_advance = 1
 
-        if card.is_joker():
-            self.attack_type = "JOKER"
-            self.pending_draw += 4
-            self.log(f"🃏 {card} ! Cumul : +{self.pending_draw} cartes (famille {self.active_color_family()} : {self.active_suit}).")
+        prev_attack = self.attack_type
+        if card.rank == "8":
+            self.pending_draw = 0
+            self.attack_type = None
+            if chosen_suit not in SUITS:
+                chosen_suit = random.choice(SUITS)
+            self.active_suit = chosen_suit
+            self.log(f"8 Américain contre et demande {self.active_suit}")
+
+        elif card.is_joker():
+            self.active_suit = "♠" if card.joker_color == "NOIR" else "♥"
+            if prev_attack in ("AS", "AS_JOKER_CUMUL"):
+                self.attack_type = "AS_JOKER_CUMUL"
+                self.pending_draw = 8
+                self.log(f"🃏 {card} contre l'As ! Cumul : 8 cartes pour le prochain joueur sans contre.")
+            else:
+                self.attack_type = "JOKER"
+                self.pending_draw += 4
+                self.log(f"🃏 {card} ! Cumul : +{self.pending_draw} cartes.")
 
         elif card.rank == "A":
             self.attack_type = "AS"
             self.pending_draw += 3
             self.active_suit = card.suit
             self.log(f"As joué ! Cumul actuel : +{self.pending_draw} cartes pour le prochain joueur !")
-
-        elif card.rank == "8":
-            if chosen_suit not in SUITS:
-                chosen_suit = random.choice(SUITS)
-            self.active_suit = chosen_suit
-            self.log(f"8 Américain demande {self.active_suit}")
 
         elif card.rank == "V":
             skipped = self.players[self.next_player_index(1)]
