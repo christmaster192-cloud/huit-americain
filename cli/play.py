@@ -1,10 +1,12 @@
+import os, sys
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 import random
 import select
 import sys
 import time
 from datetime import datetime
-from cards import SUITS, RED_SUITS
-from engine import GameEngine
+from game.cards import SUITS, RED_SUITS
+from game.engine import GameEngine
 from storage import (
     load_bot_memory,
     pick_bot_names,

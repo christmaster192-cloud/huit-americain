@@ -1,5 +1,5 @@
 import random
-from cards import Card, SUITS, BLACK_SUITS, RED_SUITS, create_deck
+from game.cards import Card, SUITS, BLACK_SUITS, RED_SUITS, create_deck
 
 
 class Player:
