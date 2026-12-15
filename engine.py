@@ -68,24 +68,28 @@ class GameEngine:
 
         first_card = self.deck.pop()
         self.discard_pile.append(first_card)
+        self.pending_draw = 0
+        self.attack_type = None
         if first_card.rank == "8":
-            self.active_suit = None
-            self.logs.append(f"Manche {self.round_number} ! Carte initiale : {first_card} (choix libre).")
+            p0 = self.current_player
+            suit_counts = {col: sum(1 for c in p0.hand if c.suit == col) for col in SUITS}
+            self.active_suit = max(SUITS, key=lambda col: suit_counts[col])
+            self.logs.append(f"Manche {self.round_number} ! Carte initiale : {first_card} -> règle du 8 appliquée ({self.active_suit}).")
         elif first_card.is_joker():
             self.attack_type = "JOKER"
             self.pending_draw = 4
             self.active_suit = "♠" if first_card.joker_color == "NOIR" else "♥"
-            self.logs.append(f"Manche {self.round_number} ! Carte initiale : {first_card} (+4 cartes pour {self.current_player.name}).")
+            self.logs.append(f"Manche {self.round_number} ! Carte initiale : {first_card} -> règle Joker (+4 cartes, couleur {self.active_suit}).")
         elif first_card.rank == "A":
             self.attack_type = "AS"
             self.pending_draw = 3
             self.active_suit = first_card.suit
-            self.logs.append(f"Manche {self.round_number} ! Carte initiale : {first_card} (+3 cartes pour {self.current_player.name}).")
+            self.logs.append(f"Manche {self.round_number} ! Carte initiale : {first_card} -> règle As (+3 cartes).")
         elif first_card.rank == "V":
             self.active_suit = first_card.suit
             skipped = self.current_player
             self.current_idx = self.next_player_index(1)
-            self.logs.append(f"Manche {self.round_number} ! Carte initiale : {first_card} — {skipped.name} passe son tour.")
+            self.logs.append(f"Manche {self.round_number} ! Carte initiale : {first_card} -> règle Valet ({skipped.name} passe son tour).")
         else:
             self.active_suit = first_card.suit
             self.logs.append(f"Manche {self.round_number} ! Carte initiale : {first_card} (Couleur : {self.active_suit})")

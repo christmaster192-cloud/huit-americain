@@ -14,7 +14,7 @@ from storage import (
     update_bot_learning,
 )
 
-TARGET_WINS = 5
+target_wins = 5
 
 
 def colorize_card_text(text):
@@ -161,8 +161,8 @@ def bot_turn(engine: GameEngine, bot, weights: dict):
 
 def print_status(engine: GameEngine, scores: dict):
     print("\n" + "=" * 58)
-    score_line = " | ".join(f"{name}: {pts}/{TARGET_WINS} manches" for name, pts in scores.items())
-    print(f"Manche {engine.round_number} (1er à {TARGET_WINS}) — {score_line}")
+    score_line = " | ".join(f"{name}: {pts}/{target_wins} manches" for name, pts in scores.items())
+    print(f"Manche {engine.round_number} (1er à {target_wins}) — {score_line}")
     top_disp = colorize_card_text(str(engine.top_card))
     suit_disp = colorize_card_text(str(engine.active_suit))
     joker_info = f" | Couleur Joker : {engine.active_color_family()}" if "JOKER" in str(engine.top_card).upper() else ""
@@ -269,7 +269,17 @@ def play_single_round(bot_names, player_name, round_number, scores, weights):
 
 
 def main():
-    print("=== 8 AMÉRICAIN — MODE COMPÉTITION (5 MANCHES) ===")
+    print("=== 8 AMÉRICAIN ===")
+    print("1 - Partie rapide (1 manche)")
+    print("2 - Partie classée (5 manches)")
+    while True:
+        mode = input("Choisis le mode (1 ou 2) : ").strip()
+        if mode in ("1", "2", ""):
+            target_wins = 1 if mode == "1" else 5
+            mode_label = "PARTIE RAPIDE (1 MANCHE)" if target_wins == 1 else "PARTIE CLASSÉE (5 MANCHES)"
+            break
+        print("Entre 1 ou 2.")
+    print(f"--- {mode_label} ---")
     mem = load_bot_memory()
     weights = mem["weights"]
 
@@ -304,11 +314,11 @@ def main():
     match_winner = None
 
     while match_winner is None:
-        round_winner, weights = play_single_round(bot_names, player_name, round_num, scores, weights)
+        round_winner, weights = play_single_round(bot_names, player_name, round_num, scores, weights, target_wins)
         scores[round_winner.name] += 1
-        print(f"\n➡️  {round_winner.name} remporte la manche {round_num} ! ({scores[round_winner.name]}/{TARGET_WINS})")
+        print(f"\n➡️  {round_winner.name} remporte la manche {round_num} ! ({scores[round_winner.name]}/{target_wins})")
 
-        if scores[round_winner.name] >= TARGET_WINS:
+        if scores[round_winner.name] >= target_wins:
             match_winner = round_winner
 
         round_num += 1
