@@ -178,7 +178,7 @@ def print_status(engine: GameEngine, scores: dict):
     print("=" * 58)
 
 
-def play_single_round(bot_names, player_name, round_number, scores, weights):
+def play_single_round(bot_names, player_name, round_number, scores, weights, target_wins=5):
     engine = GameEngine(bot_names=bot_names, cards_per_player=7, player_name=player_name, round_number=round_number)
     human = engine.players[0]
 
