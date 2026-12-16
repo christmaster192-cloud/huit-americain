@@ -178,7 +178,7 @@
         <strong>Règles rapides :</strong>
         <div>• <strong>2 &amp; As :</strong> le <strong>2</strong> fait piocher +2 cartes, l'<strong>As</strong> fait piocher +3 cartes. Pas de cumul entre 2 et As.</div>
         <div>• <strong>Joker :</strong> jouable sur toutes les cartes, contre le 2 ou l'As avec cumul (+4), et ne peut pas être contré en retour par un 2 ou un As. La suite suit la couleur du Joker (<strong>♣/♠</strong> noir, <strong>♥/♦</strong> rouge).</div>
-        <div>• <strong>8 :</strong> change la couleur active selon ton choix.</div>
+        <div>• <strong>8 Américain :</strong> jouable sur toutes les cartes sans exception (y compris <strong>2</strong>, <strong>As</strong> et <strong>Joker</strong>), annule l'attaque en cours et impose la couleur choisie.</div>
         <div>• <strong>CARTE ! / CONTRE ! :</strong> annonce à 1 carte restante, ou contre un adversaire à 1 carte non protégée (+2 cartes).</div>
       </div>
     </div>
@@ -323,11 +323,21 @@
       drawBtn.textContent = state.pending_draw > 0 ? `Encaisser (+${state.pending_draw})` : "Piocher";
 
       const humanPlayer = state.players[0];
+      const hasOneCardToCall = Boolean(state.can_call_carte) || (humanPlayer && humanPlayer.cards_count === 1 && !humanPlayer.card_called && !state.match_winner);
+      const canCounterNow = !hasOneCardToCall && Boolean(state.can_counter) && !state.match_winner;
+
       const carteBtn = document.getElementById("carte-btn");
-      carteBtn.disabled = !humanPlayer || humanPlayer.cards_count !== 1 || Boolean(state.match_winner);
+      carteBtn.style.display = hasOneCardToCall ? "inline-block" : "none";
+      carteBtn.disabled = !hasOneCardToCall;
 
       const contreBtn = document.getElementById("contre-btn");
-      contreBtn.disabled = Boolean(state.match_winner);
+      contreBtn.style.display = canCounterNow ? "inline-block" : "none";
+      contreBtn.disabled = !canCounterNow;
+      if (canCounterNow && state.counter_remaining_sec > 0) {
+        contreBtn.textContent = `CONTRE ! (${state.counter_remaining_sec}s)`;
+      } else {
+        contreBtn.textContent = "CONTRE !";
+      }
 
       const handEl = document.getElementById("hand-list");
       handEl.innerHTML = state.hand.map((c) => {

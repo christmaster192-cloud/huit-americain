@@ -99,6 +99,28 @@ def advance_bots_until_human_or_end(session):
             )
 
 
+
+def compute_counter_state(engine):
+    import time
+    if engine.winner is not None:
+        return False, 0.0
+    human = engine.players[0]
+    if len(human.hand) == 1 and not human.card_called:
+        return False, 0.0
+    now = time.monotonic()
+    best_remaining = 0.0
+    for target in engine.players:
+        if target is human:
+            continue
+        if engine.can_be_countered(target, human, now=now):
+            if engine.is_human_only_multiplayer:
+                best_remaining = max(best_remaining, 6.0)
+            elif target.one_card_timestamp is not None:
+                rem = max(0.0, 6.0 - (now - target.one_card_timestamp))
+                best_remaining = max(best_remaining, round(rem, 1))
+    return best_remaining > 0.0, best_remaining
+
+
 def serialize_state(game_id, session, message=None):
     engine = session["engine"]
     human = engine.players[0]

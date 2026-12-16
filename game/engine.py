@@ -1,4 +1,5 @@
 import random
+import time
 from game.cards import Card, SUITS, create_deck
 
 
@@ -10,37 +11,50 @@ class Player:
         self.card_called = False
         self.vulnerable_to_counter = False
         self.was_countered = False
+        self.one_card_timestamp = None
 
     def reset_for_round(self):
         self.hand = []
         self.card_called = False
         self.vulnerable_to_counter = False
         self.was_countered = False
+        self.one_card_timestamp = None
 
     def update_one_card_state(self):
         if len(self.hand) == 1:
+            if self.one_card_timestamp is None:
+                self.one_card_timestamp = time.monotonic()
             self.vulnerable_to_counter = True
         else:
             self.card_called = False
             self.vulnerable_to_counter = False
+            self.one_card_timestamp = None
 
     def call_carte(self):
         if len(self.hand) == 1:
             self.card_called = True
             self.vulnerable_to_counter = False
+            self.one_card_timestamp = None
             return True
         return False
 
 
 class GameEngine:
-    def __init__(self, bot_names, cards_per_player=7, player_name="Ange", round_number=1):
-        clean_name = player_name.strip() if player_name and player_name.strip() else "Joueur"
-        self.players = [Player(clean_name, is_bot=False)]
+    def __init__(self, bot_names, cards_per_player=7, player_name="Ange", round_number=1, human_players=None):
+        if human_players and len(human_players) > 1:
+            self.players = [Player(hname.strip() or f"Joueur {i+1}", is_bot=False) for i, hname in enumerate(human_players)]
+        else:
+            clean_name = player_name.strip() if player_name and player_name.strip() else "Joueur"
+            self.players = [Player(clean_name, is_bot=False)]
         for bname in bot_names:
             self.players.append(Player(bname, is_bot=True))
         self.cards_per_player = cards_per_player
         self.round_number = round_number
         self.setup_round(starting_idx=(round_number - 1) % len(self.players))
+
+    @property
+    def is_human_only_multiplayer(self):
+        return sum(1 for p in self.players if not p.is_bot) >= 2 and all(not p.is_bot for p in self.players)
 
     def setup_round(self, starting_idx=0):
         for p in self.players:
@@ -153,6 +167,9 @@ class GameEngine:
         return True, f"{amount} cartes piochées."
 
     def can_play_card(self, card: Card) -> bool:
+        # Le 8 américain peut contrer toutes les cartes sans exception (Joker, As, 2, etc.)
+        if card.rank == "8":
+            return True
         if card.is_joker():
             return True
 
@@ -165,9 +182,6 @@ class GameEngine:
                 return card.rank == "A"
             return False
 
-        if card.rank == "8":
-            return True
-
         top = self.top_card
         if top and top.is_joker():
             allowed_suits = ("♠", "♣") if top.joker_color == "NOIR" else ("♥", "♦")
@@ -179,8 +193,20 @@ class GameEngine:
             return True
         return False
 
+    def can_be_countered(self, target: Player, counter_actor: Player, now: float | None = None) -> bool:
+        if target is counter_actor or len(target.hand) != 1 or not target.vulnerable_to_counter:
+            return False
+        if self.is_human_only_multiplayer:
+            return True
+        t_now = time.monotonic() if now is None else now
+        elapsed = (t_now - target.one_card_timestamp) if target.one_card_timestamp is not None else 0.0
+        # Le bot attend 3s avant de pouvoir contrer l\x27humain ; fenêtre totale de 6s (3s défense + 3s contre)
+        if counter_actor.is_bot and not target.is_bot:
+            return 3.0 <= elapsed <= 6.0
+        return elapsed <= 6.0
+
     def counter_player(self, counter_actor: Player, target: Player):
-        if target is not counter_actor and len(target.hand) == 1 and target.vulnerable_to_counter:
+        if self.can_be_countered(target, counter_actor):
             self.logs.append(f"CONTRE de {counter_actor.name} sur {target.name} ! (+2 cartes de pénalité)")
             self.draw_cards(target, 2)
             target.was_countered = True
@@ -196,7 +222,7 @@ class GameEngine:
         card = player.hand[card_index]
         if not self.can_play_card(card):
             if self.pending_draw > 0:
-                return False, f"Attaque en cours (+{self.pending_draw}) : tu dois contrer ou piocher !"
+                return False, f"Attaque en cours (+{self.pending_draw}) : tu dois contrer (8 ou Joker selon règle) ou piocher !"
             return False, f"{card} ne peut pas être joué sur {self.top_card} (couleur active : {self.active_suit})."
 
         player.hand.pop(card_index)
@@ -207,6 +233,7 @@ class GameEngine:
             self.winner = player
             self.pending_draw = 0
             self.attack_type = None
+            player.one_card_timestamp = None
             self.logs.append(f"🎉 Fin de la manche {self.round_number} ! {player.name} à gagné 🎊")
             return True, "Manche gagnée !"
 
