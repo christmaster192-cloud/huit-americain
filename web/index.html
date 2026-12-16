@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>8 Américain — Web</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #12151c;
+      color: #f4f6fb;
+      margin: 0;
+      padding: 20px;
+    }
+    .container {
+      max-width: 860px;
+      margin: 0 auto;
+    }
+    .card-box {
+      background: #1b202c;
+      border: 1px solid #2c3447;
+      border-radius: 12px;
+      padding: 18px;
+      margin-bottom: 18px;
+    }
+    input, select, button {
+      border-radius: 8px;
+      padding: 9px 14px;
+      font-weight: 600;
+      margin: 4px 6px 4px 0;
+      border: 1px solid #384259;
+    }
+    input, select {
+      background: #11151d;
+      color: #f4f6fb;
+    }
+    button {
+      background: #eab308;
+      color: #12151c;
+      border: none;
+      cursor: pointer;
+    }
+    button.secondary {
+      background: #2d3748;
+      color: #f4f6fb;
+    }
+    button.rules-btn {
+      background: #1e293b;
+      color: #e2e8f0;
+      border: 1px solid #475569;
+      font-size: 0.85rem;
+      padding: 6px 12px;
+    }
+    button.action-carte {
+      background: #16a34a;
+      color: #ffffff;
+    }
+    button.action-contre {
+      background: #dc2626;
+      color: #ffffff;
+    }
+    button.action-continue {
+      background: #2563eb;
+      color: #ffffff;
+    }
+    button:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+    .table-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 18px;
+      margin: 12px 0;
+    }
+    .hand {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .playing-card {
+      position: relative;
+      width: 78px;
+      height: 112px;
+      padding: 6px;
+      border-radius: 10px;
+      background: linear-gradient(165deg, #ffffff 0%, #f1f5f9 100%);
+      color: #111827;
+      border: 2px solid #cbd5e1;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      cursor: pointer;
+      transition: transform 0.14s ease, box-shadow 0.14s ease;
+    }
+    .playing-card.red {
+      color: #dc2626;
+    }
+    .playing-card.playable {
+      border-color: #22c55e;
+      box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.35), 0 6px 14px rgba(0, 0, 0, 0.45);
+    }
+    .playing-card.playable:hover:not(:disabled) {
+      transform: translateY(-5px);
+    }
+    .playing-card:disabled {
+      cursor: not-allowed;
+      opacity: 0.65;
+    }
+    .corner {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      line-height: 1;
+      font-size: 0.85rem;
+      font-weight: 800;
+      width: fit-content;
+    }
+    .corner.bottom {
+      align-self: flex-end;
+      transform: rotate(180deg);
+    }
+    .center-art {
+      text-align: center;
+      font-size: 1.55rem;
+      font-weight: 800;
+      line-height: 1.1;
+    }
+    .figure-badge {
+      font-size: 0.68rem;
+      letter-spacing: 0.04em;
+      padding: 2px 4px;
+      border-radius: 4px;
+      background: rgba(15, 23, 42, 0.08);
+    }
+    .round-actions {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: #141923;
+      border: 1px solid #334155;
+    }
+    .podium-1 { color: #facc15; font-weight: 700; }
+    .podium-2 { color: #38bdf8; font-weight: 700; }
+    .podium-3 { color: #fb923c; font-weight: 700; }
+    .logs {
+      background: #0e1117;
+      padding: 12px;
+      border-radius: 8px;
+      max-height: 180px;
+      overflow-y: auto;
+      font-size: 0.9rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🃏 8 Américain</h1>
+
+    <div class="card-box">
+      <h2>Nouvelle partie</h2>
+      <input id="player-name" type="text" value="Ange" placeholder="Ton nom" />
+      <select id="num-bots">
+        <option value="1">1 bot</option>
+        <option value="2" selected>2 bots</option>
+        <option value="3">3 bots</option>
+      </select>
+      <button onclick="startGame('quick')">Partie rapide</button>
+      <button onclick="startGame('ranked')">Partie classée (5 manches)</button>
+      <p id="feedback">Prêt à lancer une partie.</p>
+      <div>
+        <button class="rules-btn" onclick="toggleRules()">Règles</button>
+      </div>
+      <div id="rules-box" class="round-actions" style="display:none;">
+        <strong>Règles rapides :</strong>
+        <div>• <strong>2 &amp; As :</strong> le <strong>2</strong> fait piocher +2 cartes, l'<strong>As</strong> fait piocher +3 cartes. Pas de cumul entre 2 et As.</div>
+        <div>• <strong>Joker :</strong> jouable sur toutes les cartes, contre le 2 ou l'As avec cumul (+4), et ne peut pas être contré en retour par un 2 ou un As. La suite suit la couleur du Joker (<strong>♣/♠</strong> noir, <strong>♥/♦</strong> rouge).</div>
+        <div>• <strong>8 :</strong> change la couleur active selon ton choix.</div>
+        <div>• <strong>CARTE ! / CONTRE ! :</strong> annonce à 1 carte restante, ou contre un adversaire à 1 carte non protégée (+2 cartes).</div>
+      </div>
+    </div>
+
+    <div id="table-panel" class="card-box" style="display:none;">
+      <h2>Plateau de jeu</h2>
+      <div class="table-top">
+        <div id="top-card-visual"></div>
+        <div id="table-info"></div>
+      </div>
+      <div id="round-prompt" class="round-actions" style="display:none;"></div>
+
+      <div style="margin-top: 12px;">
+        <label for="chosen-suit">Couleur si tu poses un 8 :</label>
+        <select id="chosen-suit">
+          <option value="♠">♠ Pique</option>
+          <option value="♥">♥ Cœur</option>
+          <option value="♦">♦ Carreau</option>
+          <option value="♣">♣ Trèfle</option>
+        </select>
+        <button id="draw-btn" class="secondary" onclick="drawCard()">Piocher</button>
+        <button id="carte-btn" class="action-carte" onclick="callCarte()">CARTE !</button>
+        <button id="contre-btn" class="action-contre" onclick="counterOpponent()">CONTRE !</button>
+      </div>
+
+      <h3>Ta main</h3>
+      <div id="hand-list" class="hand"></div>
+
+      <h3>Journal</h3>
+      <div id="logs-list" class="logs"></div>
+    </div>
+
+    <div class="card-box">
+      <h2>🏆 Classement des joueurs</h2>
+      <button class="secondary" onclick="loadLeaderboard()">Actualiser le classement</button>
+      <div id="leaderboard-list">Chargement...</div>
+    </div>
+  </div>
+
+  <script>
+    const API_BASE = "";
+    let currentGameId = null;
+
+    function toggleRules() {
+      const box = document.getElementById("rules-box");
+      box.style.display = box.style.display === "none" ? "block" : "none";
+    }
+
+    function isRedCard(card) {
+      if (!card) return false;
+      if (card.rank === "JOKER") return card.joker_color === "ROUGE";
+      return card.suit === "♥" || card.suit === "♦";
+    }
+
+    function renderPlayingCardHtml(card, extraClass = "", attrs = "") {
+      if (!card) return "";
+      const redClass = isRedCard(card) ? "red" : "";
+      if (card.rank === "JOKER") {
+        const icon = card.joker_color === "ROUGE" ? "🃏♥" : "🃏♠";
+        return `
+          <div class="playing-card ${redClass} ${extraClass}" ${attrs}>
+            <div class="corner"><span>JOK</span></div>
+            <div class="center-art">${icon}</div>
+            <div class="corner bottom"><span>JOK</span></div>
+          </div>
+        `;
+      }
+      const rank = card.rank;
+      const suit = card.suit || "";
+      const centerSymbol = ["V", "D", "R"].includes(rank)
+        ? `<div class="figure-badge">${rank}</div><div>${suit}</div>`
+        : suit;
+      return `
+        <div class="playing-card ${redClass} ${extraClass}" ${attrs}>
+          <div class="corner"><span>${rank}</span><span>${suit}</span></div>
+          <div class="center-art">${centerSymbol}</div>
+          <div class="corner bottom"><span>${rank}</span><span>${suit}</span></div>
+        </div>
+      `;
+    }
+
+    async function loadLeaderboard() {
+      const target = document.getElementById("leaderboard-list");
+      try {
+        const res = await fetch(`${API_BASE}/leaderboard`);
+        const data = await res.json();
+        if (!data.players || data.players.length === 0) {
+          target.innerHTML = "<p>Aucun joueur enregistré pour le moment.</p>";
+          return;
+        }
+        target.innerHTML = data.players.map((p) => {
+          const cls = p.rank === 1 ? "podium-1" : p.rank === 2 ? "podium-2" : p.rank === 3 ? "podium-3" : "";
+          const badge = p.podium_role ? ` [${p.podium_role.toUpperCase()}]` : "";
+          return `<div class="${cls}">#${p.rank}${badge} ${p.name} — Matchs: ${p.match_wins}/${p.matches_played} | Manches: ${p.rounds_won}</div>`;
+        }).join("");
+      } catch (err) {
+        target.innerHTML = `<p>API non démarrée (${err.message}).</p>`;
+      }
+    }
+
+    function renderGame(state) {
+      currentGameId = state.game_id;
+      document.getElementById("table-panel").style.display = "block";
+      if (state.message) {
+        document.getElementById("feedback").textContent = state.message;
+      }
+
+      document.getElementById("top-card-visual").innerHTML =
+        `<div><small>Défausse</small></div>` + renderPlayingCardHtml(state.top_card, "playable");
+
+      const playersSummary = state.players
+        .map((p) => `${p.name} (${p.cards_count} carte(s)${p.card_called ? " • CARTE!" : ""})`)
+        .join(" | ");
+
+      const attackTxt = state.pending_draw > 0 ? ` — ⚠️ Attaque en cours : +${state.pending_draw}` : "";
+      const endTxt = state.match_winner
+        ? `<p><strong>🎊 Vainqueur du match : ${state.match_winner} !</strong></p>`
+        : (state.round_winner ? `<p><strong>🏁 Vainqueur de la manche : ${state.round_winner}</strong></p>` : "");
+
+      document.getElementById("table-info").innerHTML = `
+        <p><strong>Couleur active :</strong> ${state.active_suit || "-"}${attackTxt}</p>
+        <p><strong>Tour actuel :</strong> ${state.current_turn || "-"}</p>
+        <p><strong>Joueurs :</strong> ${playersSummary}</p>
+        ${endTxt}
+      `;
+
+      const roundPrompt = document.getElementById("round-prompt");
+      if (state.mode === "ranked" && state.round_winner && !state.match_winner) {
+        roundPrompt.style.display = "block";
+        roundPrompt.innerHTML = `
+          <div>Manche terminée — souhaites-tu continuer la partie classée ou abandonner ?</div>
+          <button class="action-continue" onclick="continueRanked()">Continuer</button>
+          <button class="action-contre" onclick="surrenderRanked()">Abandonner</button>
+        `;
+      } else {
+        roundPrompt.style.display = "none";
+        roundPrompt.innerHTML = "";
+      }
+
+      const drawBtn = document.getElementById("draw-btn");
+      drawBtn.disabled = !state.is_human_turn;
+      drawBtn.textContent = state.pending_draw > 0 ? `Encaisser (+${state.pending_draw})` : "Piocher";
+
+      const humanPlayer = state.players[0];
+      const carteBtn = document.getElementById("carte-btn");
+      carteBtn.disabled = !humanPlayer || humanPlayer.cards_count !== 1 || Boolean(state.match_winner);
+
+      const contreBtn = document.getElementById("contre-btn");
+      contreBtn.disabled = Boolean(state.match_winner);
+
+      const handEl = document.getElementById("hand-list");
+      handEl.innerHTML = state.hand.map((c) => {
+        const disabled = !state.is_human_turn || !c.playable ? "disabled" : "";
+        const cls = c.playable ? "playable" : "";
+        return renderPlayingCardHtml(c, cls, `${disabled} onclick="playCard(${c.index})"`);
+      }).join("");
+
+      document.getElementById("logs-list").innerHTML = (state.logs || [])
+        .map((line) => `<div>• ${line}</div>`)
+        .join("");
+
+      if (state.match_winner) {
+        loadLeaderboard();
+      }
+    }
+
+    async function startGame(mode) {
+      const playerName = document.getElementById("player-name").value.trim() || "Ange";
+      const numBots = parseInt(document.getElementById("num-bots").value, 10) || 2;
+      try {
+        const res = await fetch(`${API_BASE}/games`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ player_name: playerName, mode, num_bots: numBots }),
+        });
+        const data = await res.json();
+        renderGame(data);
+      } catch (err) {
+        document.getElementById("feedback").textContent = `Erreur : ${err.message}`;
+      }
+    }
+
+    async function playCard(cardIndex) {
+      if (!currentGameId) return;
+      const chosenSuit = document.getElementById("chosen-suit").value;
+      const res = await fetch(`${API_BASE}/games/${currentGameId}/play`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ card_index: cardIndex, chosen_suit: chosenSuit }),
+      });
+      const data = await res.json();
+      renderGame(data);
+    }
+
+    async function drawCard() {
+      if (!currentGameId) return;
+      const res = await fetch(`${API_BASE}/games/${currentGameId}/draw`, {
+        method: "POST",
+      });
+      const data = await res.json();
+      renderGame(data);
+    }
+
+    async function callCarte() {
+      if (!currentGameId) return;
+      const res = await fetch(`${API_BASE}/games/${currentGameId}/call-carte`, {
+        method: "POST",
+      });
+      const data = await res.json();
+      renderGame(data);
+    }
+
+    async function counterOpponent() {
+      if (!currentGameId) return;
+      const res = await fetch(`${API_BASE}/games/${currentGameId}/counter`, {
+        method: "POST",
+      });
+      const data = await res.json();
+      renderGame(data);
+    }
+
+    async function continueRanked() {
+      if (!currentGameId) return;
+      const res = await fetch(`${API_BASE}/games/${currentGameId}/next-round`, {
+        method: "POST",
+      });
+      const data = await res.json();
+      renderGame(data);
+    }
+
+    async function surrenderRanked() {
+      if (!currentGameId) return;
+      const res = await fetch(`${API_BASE}/games/${currentGameId}/surrender`, {
+        method: "POST",
+      });
+      const data = await res.json();
+      renderGame(data);
+    }
+
+    loadLeaderboard();
+  </script>
+</body>
+</html>

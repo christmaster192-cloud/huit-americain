@@ -151,23 +151,23 @@ class GameEngine:
         return True, f"{amount} cartes piochées."
 
     def can_play_card(self, card: Card) -> bool:
-        if card.rank == "8":
+        if card.is_joker():
             return True
         if self.pending_draw > 0:
             if self.attack_type == "JOKER":
-                return card.is_joker() and card.joker_color == self.active_color_family()
+                return False
+            if self.attack_type == "DEUX":
+                return card.rank == "2"
             if self.attack_type == "AS":
-                return card.rank == "A" or card.is_joker()
-            if self.attack_type == "AS_JOKER_CUMUL":
-                return card.is_joker()
+                return card.rank == "A"
             return False
-        if self.active_suit is None:
+        fam = self.active_color_family()
+        if fam is not None and card.suit is not None:
+            return card.color_family() == fam
+        top = self.top_card
+        if self.active_suit and card.suit == self.active_suit:
             return True
-        if card.is_joker():
-            return card.joker_color == self.active_color_family()
-        if card.suit == self.active_suit:
-            return True
-        if card.rank == self.top_card.rank:
+        if top and card.rank == top.rank:
             return True
         return False
 
