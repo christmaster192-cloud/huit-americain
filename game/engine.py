@@ -1,5 +1,5 @@
 import random
-from game.cards import Card, SUITS, BLACK_SUITS, RED_SUITS, create_deck
+from game.cards import Card, SUITS, create_deck
 
 
 class Player:
@@ -19,8 +19,7 @@ class Player:
 
     def update_one_card_state(self):
         if len(self.hand) == 1:
-            if not self.card_called:
-                self.vulnerable_to_counter = True
+            self.vulnerable_to_counter = True
         else:
             self.card_called = False
             self.vulnerable_to_counter = False
@@ -35,14 +34,10 @@ class Player:
 
 class GameEngine:
     def __init__(self, bot_names, cards_per_player=7, player_name="Ange", round_number=1):
-        if not (1 <= len(bot_names) <= 3):
-            raise ValueError("Il faut entre 1 et 3 bots (2 à 4 joueurs au total).")
-
         clean_name = player_name.strip() if player_name and player_name.strip() else "Joueur"
         self.players = [Player(clean_name, is_bot=False)]
         for bname in bot_names:
             self.players.append(Player(bname, is_bot=True))
-
         self.cards_per_player = cards_per_player
         self.round_number = round_number
         self.setup_round(starting_idx=(round_number - 1) % len(self.players))
@@ -50,8 +45,8 @@ class GameEngine:
     def setup_round(self, starting_idx=0):
         for p in self.players:
             p.reset_for_round()
-
         self.deck = create_deck()
+        random.shuffle(self.deck)
         self.discard_pile = []
         self.current_idx = starting_idx
         self.direction = 1
@@ -66,10 +61,11 @@ class GameEngine:
             for p in self.players:
                 self.draw_cards(p, 1, silent=True)
 
-        first_card = self.deck.pop()
+        first_card = self.deck.pop() if self.deck else Card("7", "♠")
         self.discard_pile.append(first_card)
         self.pending_draw = 0
         self.attack_type = None
+
         if first_card.rank == "8":
             p0 = self.current_player
             suit_counts = {col: sum(1 for c in p0.hand if c.suit == col) for col in SUITS}
@@ -79,13 +75,18 @@ class GameEngine:
             self.attack_type = "JOKER"
             self.pending_draw = 4
             self.active_suit = "♠" if first_card.joker_color == "NOIR" else "♥"
-            self.logs.append(f"Manche {self.round_number} ! Carte initiale : {first_card} -> règle Joker (+4 cartes, couleur {self.active_suit}).")
+            self.logs.append(f"Manche {self.round_number} ! Carte initiale : {first_card} -> règle Joker (+4 cartes).")
         elif first_card.rank == "A":
             self.attack_type = "AS"
             self.pending_draw = 3
             self.active_suit = first_card.suit
             self.logs.append(f"Manche {self.round_number} ! Carte initiale : {first_card} -> règle As (+3 cartes).")
-        elif first_card.rank == "V":
+        elif first_card.rank == "2":
+            self.attack_type = "DEUX"
+            self.pending_draw = 2
+            self.active_suit = first_card.suit
+            self.logs.append(f"Manche {self.round_number} ! Carte initiale : {first_card} -> règle 2 (+2 cartes).")
+        elif first_card.rank == "J":
             self.active_suit = first_card.suit
             skipped = self.current_player
             self.current_idx = self.next_player_index(1)
@@ -100,12 +101,15 @@ class GameEngine:
 
     @property
     def top_card(self):
-        return self.discard_pile[-1]
+        return self.discard_pile[-1] if self.discard_pile else None
 
     def active_color_family(self):
-        if self.active_suit in BLACK_SUITS:
+        top = self.top_card
+        if top and top.is_joker():
+            return top.joker_color
+        if self.active_suit in ("♠", "♣"):
             return "NOIR"
-        if self.active_suit in RED_SUITS:
+        if self.active_suit in ("♥", "♦"):
             return "ROUGE"
         return None
 
@@ -117,8 +121,8 @@ class GameEngine:
         if len(self.deck) == 0 and len(self.discard_pile) > 1:
             top = self.discard_pile.pop()
             recycled = self.discard_pile[:]
-            self.discard_pile = [top]
             random.shuffle(recycled)
+            self.discard_pile = [top]
             self.deck.extend(recycled)
             self.logs.append(f"Pioche vide ! {len(recycled)} cartes remélangées depuis la défausse.")
 
@@ -132,7 +136,6 @@ class GameEngine:
             card = self.deck.pop()
             player.hand.append(card)
             drawn.append(card)
-
         player.update_one_card_state()
         if not silent and drawn:
             self.logs.append(f"{player.name} pioche {len(drawn)} carte(s).")
@@ -141,7 +144,6 @@ class GameEngine:
     def accept_pending_draw(self, player: Player):
         if player is not self.current_player or self.pending_draw <= 0:
             return False, "Aucune attaque à encaisser."
-
         amount = self.pending_draw
         self.logs.append(f"{player.name} encaisse l'attaque et pioche {amount} carte(s) !")
         self.draw_cards(player, amount)
@@ -153,6 +155,7 @@ class GameEngine:
     def can_play_card(self, card: Card) -> bool:
         if card.is_joker():
             return True
+
         if self.pending_draw > 0:
             if self.attack_type == "JOKER":
                 return False
@@ -161,10 +164,15 @@ class GameEngine:
             if self.attack_type == "AS":
                 return card.rank == "A"
             return False
-        fam = self.active_color_family()
-        if fam is not None and card.suit is not None:
-            return card.color_family() == fam
+
+        if card.rank == "8":
+            return True
+
         top = self.top_card
+        if top and top.is_joker():
+            allowed_suits = ("♠", "♣") if top.joker_color == "NOIR" else ("♥", "♦")
+            return card.suit in allowed_suits
+
         if self.active_suit and card.suit == self.active_suit:
             return True
         if top and card.rank == top.rank:
@@ -173,26 +181,20 @@ class GameEngine:
 
     def counter_player(self, counter_actor: Player, target: Player):
         if target is not counter_actor and len(target.hand) == 1 and target.vulnerable_to_counter:
-            target.vulnerable_to_counter = False
-            target.was_countered = True
             self.logs.append(f"CONTRE de {counter_actor.name} sur {target.name} ! (+2 cartes de pénalité)")
             self.draw_cards(target, 2)
+            target.was_countered = True
             return True
         return False
 
     def play_card(self, player: Player, card_index: int, chosen_suit=None):
         if player is not self.current_player or self.winner is not None:
             return False, "Ce n'est pas ton tour."
-
         if not (0 <= card_index < len(player.hand)):
             return False, "Index de carte invalide."
 
         card = player.hand[card_index]
         if not self.can_play_card(card):
-            if card.is_joker() and self.pending_draw == 0:
-                fam = self.active_color_family()
-                allowed = "♠ ou ♣" if fam == "NOIR" else "♥ ou ♦"
-                return False, f"{card} ne peut être joué que sur du {fam} ({allowed})."
             if self.pending_draw > 0:
                 return False, f"Attaque en cours (+{self.pending_draw}) : tu dois contrer ou piocher !"
             return False, f"{card} ne peut pas être joué sur {self.top_card} (couleur active : {self.active_suit})."
@@ -211,38 +213,34 @@ class GameEngine:
         player.update_one_card_state()
         steps_to_advance = 1
 
-        prev_attack = self.attack_type
         if card.rank == "8":
             self.pending_draw = 0
             self.attack_type = None
-            if chosen_suit not in SUITS:
-                chosen_suit = random.choice(SUITS)
-            self.active_suit = chosen_suit
-            self.logs.append(f"8 Américain contre et demande {self.active_suit}")
-
-        elif card.is_joker():
-            self.active_suit = "♠" if card.joker_color == "NOIR" else "♥"
-            if prev_attack in ("AS", "AS_JOKER_CUMUL"):
-                self.attack_type = "AS_JOKER_CUMUL"
-                self.pending_draw = 8
-                self.logs.append(f"🃏 {card} contre l'As ! Cumul : 8 cartes pour le prochain joueur sans contre.")
+            if chosen_suit in SUITS:
+                self.active_suit = chosen_suit
             else:
-                self.attack_type = "JOKER"
-                self.pending_draw += 4
-                self.logs.append(f"🃏 {card} ! Cumul : +{self.pending_draw} cartes.")
-
+                self.active_suit = self.active_suit or "♠"
+            self.logs.append(f"8 Américain contre et demande {self.active_suit}")
+        elif card.is_joker():
+            self.attack_type = "JOKER"
+            self.pending_draw += 4
+            self.active_suit = "♠" if card.joker_color == "NOIR" else "♥"
+            self.logs.append(f"🃏 {card} ! Cumul : +{self.pending_draw} cartes.")
+        elif card.rank == "2":
+            self.attack_type = "DEUX"
+            self.pending_draw += 2
+            self.active_suit = card.suit
+            self.logs.append(f"2 joué ! Cumul actuel : +{self.pending_draw} cartes pour le prochain joueur !")
         elif card.rank == "A":
             self.attack_type = "AS"
             self.pending_draw += 3
             self.active_suit = card.suit
             self.logs.append(f"As joué ! Cumul actuel : +{self.pending_draw} cartes pour le prochain joueur !")
-
-        elif card.rank == "V":
+        elif card.rank == "J":
+            self.active_suit = card.suit
             skipped = self.players[self.next_player_index(1)]
             steps_to_advance = 2
-            self.active_suit = card.suit
             self.logs.append(f"Valet ! {skipped.name} passe son tour, la main va au joueur suivant.")
-
         else:
             self.active_suit = card.suit
 
