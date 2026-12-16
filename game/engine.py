@@ -68,6 +68,8 @@ class GameEngine:
         self.pending_draw = 0
         self.attack_type = None
         self.winner = None
+        self.has_drawn_this_turn = False
+        self.last_drawn_index = None
         self.logs = []
         self.bot_decisions = []
 
@@ -165,6 +167,19 @@ class GameEngine:
         self.attack_type = None
         self.current_idx = self.next_player_index(1)
         return True, f"{amount} cartes piochées."
+
+    def pass_turn(self, player: Player):
+        if player is not self.current_player or self.winner is not None:
+            return False, "Ce n'est pas ton tour."
+        if self.pending_draw > 0:
+            return False, "Tu dois encaisser ou contrer l'attaque avant de passer."
+        if not self.has_drawn_this_turn:
+            return False, "Tu dois d'abord piocher une carte avant de pouvoir passer."
+        self.logs.append(f"{player.name} passe son tour.")
+        self.has_drawn_this_turn = False
+        self.last_drawn_index = None
+        self.current_idx = self.next_player_index(1)
+        return True, "Tour passé."
 
     def can_play_card(self, card: Card) -> bool:
         # Le 8 américain peut contrer toutes les cartes sans exception (Joker, As, 2, etc.)
@@ -271,5 +286,7 @@ class GameEngine:
         else:
             self.active_suit = card.suit
 
+        self.has_drawn_this_turn = False
+        self.last_drawn_index = None
         self.current_idx = self.next_player_index(steps_to_advance)
         return True, "Coup joué."

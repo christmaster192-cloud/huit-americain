@@ -68,8 +68,18 @@ def advance_bots_until_human_or_end(session):
                 bot.call_carte()
                 engine.logs.append(f"{bot.name} annonce : CARTE !")
         else:
-            engine.draw_cards(bot, 1)
-            engine.current_idx = engine.next_player_index(1)
+            drawn = engine.draw_cards(bot, 1)
+            if drawn and engine.can_play_card(drawn[-1]):
+                chosen_suit = None
+                if drawn[-1].rank == "8":
+                    suits = ["♠", "♥", "♦", "♣"]
+                    chosen_suit = max(suits, key=lambda s: sum(1 for hc in bot.hand if hc.suit == s))
+                engine.play_card(bot, len(bot.hand) - 1, chosen_suit=chosen_suit)
+                if len(bot.hand) == 1:
+                    bot.call_carte()
+                    engine.logs.append(f"{bot.name} annonce : CARTE !")
+            else:
+                engine.current_idx = engine.next_player_index(1)
 
         # Vérifie si un joueur vulnérable à 1 carte peut être contré
         for other in engine.players:
@@ -136,6 +146,7 @@ def serialize_state(game_id, session, message=None):
         "round_winner": engine.winner.name if engine.winner else None,
         "current_turn": cur.name if cur else None,
         "is_human_turn": engine.winner is None and cur is human,
+        "can_pass": engine.winner is None and cur is human and engine.pending_draw == 0 and engine.has_drawn_this_turn,
         "top_card": serialize_card(engine.top_card),
         "active_suit": engine.active_suit,
         "pending_draw": engine.pending_draw,
@@ -171,6 +182,19 @@ WEB_INDEX = Path(__file__).resolve().parent.parent / "web" / "index.html"
 async def home(request):
     return FileResponse(WEB_INDEX, media_type="text/html; charset=utf-8")
 
+
+
+async def pass_turn_action(request):
+    game_id = request.path_params["game_id"]
+    session = SESSIONS.get(game_id)
+    if not session:
+        return JSONResponse({"error": "Partie introuvable"}, status_code=404)
+    engine = session["engine"]
+    human = engine.players[0]
+    ok, msg = engine.pass_turn(human)
+    if ok:
+        advance_bots_until_human_or_end(session)
+    return JSONResponse(serialize_state(game_id, session, message=msg))
 
 
 async def call_carte_action(request):
@@ -367,9 +391,17 @@ async def draw_turn_card(request):
     if engine.pending_draw > 0:
         _, msg = engine.accept_pending_draw(human)
     else:
-        engine.draw_cards(human, 1)
-        engine.current_idx = engine.next_player_index(1)
-        msg = "Tu as pioché 1 carte."
+        drawn = engine.draw_cards(human, 1)
+        if drawn:
+            engine.has_drawn_this_turn = True
+            engine.last_drawn_index = len(human.hand) - 1
+            if engine.can_play_card(drawn[-1]):
+                msg = f"Tu as pioché {drawn[-1]} : tu peux la jouer ou cliquer sur Passer."
+            else:
+                msg = f"Tu as pioché {drawn[-1]} : joue une carte valide ou clique sur Passer."
+        else:
+            engine.current_idx = engine.next_player_index(1)
+            msg = "Aucune carte disponible dans la pioche, tour passé."
 
     advance_bots_until_human_or_end(session)
     return JSONResponse(serialize_state(game_id, session, message=msg))
@@ -385,6 +417,7 @@ app = Starlette(
         Route("/games/{game_id}", get_game, methods=["GET"]),
         Route("/games/{game_id}/play", play_turn_card, methods=["POST"]),
         Route("/games/{game_id}/draw", draw_turn_card, methods=["POST"]),
+        Route("/games/{game_id}/pass", pass_turn_action, methods=["POST"]),
         Route("/games/{game_id}/call-carte", call_carte_action, methods=["POST"]),
         Route("/games/{game_id}/counter", counter_action, methods=["POST"]),
         Route("/games/{game_id}/next-round", next_round_action, methods=["POST"]),

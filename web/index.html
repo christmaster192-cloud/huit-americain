@@ -200,6 +200,7 @@
           <option value="♣">♣ Trèfle</option>
         </select>
         <button id="draw-btn" class="secondary" onclick="drawCard()">Piocher</button>
+        <button id="pass-btn" class="secondary" onclick="passTurn()" style="display:none;">Passer</button>
         <button id="carte-btn" class="action-carte" onclick="callCarte()">CARTE !</button>
         <button id="contre-btn" class="action-contre" onclick="counterOpponent()">CONTRE !</button>
       </div>
@@ -319,8 +320,13 @@
       }
 
       const drawBtn = document.getElementById("draw-btn");
-      drawBtn.disabled = !state.is_human_turn;
+      drawBtn.disabled = !state.is_human_turn || Boolean(state.can_pass);
       drawBtn.textContent = state.pending_draw > 0 ? `Encaisser (+${state.pending_draw})` : "Piocher";
+
+      const passBtn = document.getElementById("pass-btn");
+      const canPassNow = Boolean(state.can_pass);
+      passBtn.style.display = canPassNow ? "inline-block" : "none";
+      passBtn.disabled = !canPassNow;
 
       const humanPlayer = state.players[0];
       const hasOneCardToCall = Boolean(state.can_call_carte) || (humanPlayer && humanPlayer.cards_count === 1 && !humanPlayer.card_called && !state.match_winner);
@@ -378,6 +384,16 @@
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ card_index: cardIndex, chosen_suit: chosenSuit }),
+      });
+      const data = await res.json();
+      renderGame(data);
+    }
+
+    
+    async function passTurn() {
+      if (!currentGameId) return;
+      const res = await fetch(`${API_BASE}/games/${currentGameId}/pass`, {
+        method: "POST",
       });
       const data = await res.json();
       renderGame(data);
